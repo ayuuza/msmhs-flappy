@@ -134,11 +134,14 @@ function playStartSound(){
   try{
     if(!reelAudio){ reelAudio=new Audio(START_SOUND_URI); reelAudio.playsInline=true; }
     reelAudio.loop = true;       // full audio repeats forever until muted
-    try{ reelAudio.pause(); reelAudio.currentTime=0; }catch(e){}
     reelAudio.volume = 1;
     reelAudio.muted = false;
+    // NO pause()/seek before play(): on Android Chrome seeking a data-URI
+    // that is not fully buffered aborts play() (AbortError), and any retry
+    // in .catch() runs outside the tap gesture so Chrome blocks it too.
+    if(reelAudio.paused && reelAudio.readyState>=3){ try{ reelAudio.currentTime=0; }catch(e){} }
     const p = reelAudio.play();   // synchronous, directly inside the tap handler
-    if(p && p.catch) p.catch(()=>{ try{ const q=new Audio(START_SOUND_URI); q.loop=true; q.volume=1; q.play(); reelAudio=q; }catch(e2){} });
+    if(p && p.catch) p.catch(()=>{}); // next flap tap retries (see flap())
   }catch(e){}
 }
 function stopStartSound(){ // mute: pause in place so unmute resumes where it left off
@@ -192,6 +195,7 @@ function flap(){
     spawnPipe(W+240);
     bird.vy=-6.9; sfx.flap();
   } else if(state===STATE.PLAYING){
+    if(reelWanted && !muted && reelAudio && reelAudio.paused){ try{ reelAudio.play(); }catch(e){} }
     bird.vy=-6.9; sfx.flap();
   } else if(state===STATE.OVER && performance.now()-overAt>650){
     reset(); state=STATE.READY;
