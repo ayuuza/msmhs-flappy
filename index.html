@@ -18,25 +18,11 @@
     cursor:pointer; backdrop-filter:blur(4px);
   }
   #muteBtn:active{ transform:scale(.93); }
-  #soundTestBtn{
-    position:fixed; left:50%; bottom:110px; transform:translateX(-50%); z-index:10;
-    padding:14px 26px; border-radius:999px; border:3px solid #fff;
-    background:#ff9800; color:#fff; font-size:19px; font-weight:800;
-    font-family:inherit; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.35);
-  }
-  #soundTestBtn:active{ transform:translateX(-50%) scale(.95); }
-  #soundStatus{
-    position:fixed; left:50%; bottom:172px; transform:translateX(-50%); z-index:10;
-    padding:8px 18px; border-radius:999px; background:rgba(0,0,0,.65); color:#fff;
-    font-size:16px; font-weight:700; display:none; white-space:nowrap;
-  }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 <button id="muteBtn" aria-label="Toggle sound">🔊</button>
-<button id="soundTestBtn">🔊 Sound Test — dabao</button>
-<div id="soundStatus"></div>
 <script>
 "use strict";
 const canvas = document.getElementById("game");
@@ -140,14 +126,8 @@ const START_SOUND_URI = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2
 // SIMPLEST robust path for Android Chrome: a plain Audio element created
 // and played DIRECTLY inside the tap handler. No WebAudio decode.
 let reelAudio=null;
-function showSoundStatus(msg){
-  const el=document.getElementById("soundStatus");
-  el.textContent=msg; el.style.display="block";
-  clearTimeout(showSoundStatus._t);
-  showSoundStatus._t=setTimeout(()=>{ el.style.display="none"; }, 3500);
-}
 function playStartSound(){
-  if(muted){ showSoundStatus("🔇 Sound OFF hai — upar wala button dabao"); return; }
+  if(muted) return;
   try{
     if(reelAudio){ try{ reelAudio.pause(); }catch(e){} }
     reelAudio = new Audio(START_SOUND_URI);   // fresh element, inside the tap
@@ -155,19 +135,12 @@ function playStartSound(){
     reelAudio.muted = false;
     reelAudio.playsInline = true;
     const p = reelAudio.play();
-    if(p && p.then) p.then(()=>showSoundStatus("🔊 Sound baj raha hai!"))
-      .catch(err=>showSoundStatus("⚠️ Sound nahi baja: "+(err&&err.name||"error")));
-  }catch(e){ showSoundStatus("⚠️ Sound error"); }
+    if(p && p.catch) p.catch(()=>{});
+  }catch(e){}
 }
 function stopStartSound(){
   if(reelAudio){ try{ reelAudio.pause(); reelAudio.currentTime=0; }catch(e){} }
 }
-document.getElementById("soundTestBtn").addEventListener("pointerdown", e=>{
-  e.stopPropagation(); e.preventDefault();
-  if(muted){ muted=false; paintMute(); }
-  ensureAudio(); sfx.score();
-  playStartSound();
-});
 muteBtn.addEventListener("pointerdown", e=>{
   e.stopPropagation(); e.preventDefault();
   muted=!muted; paintMute(); if(muted) stopStartSound();
@@ -202,13 +175,13 @@ function spawnPipe(x){
 
 function flap(){
   if(state===STATE.READY){
-    state=STATE.PLAYING; document.getElementById("soundTestBtn").style.display="none"; playStartSound();
+    state=STATE.PLAYING; playStartSound();
     spawnPipe(W+240);
     bird.vy=-6.9; sfx.flap();
   } else if(state===STATE.PLAYING){
     bird.vy=-6.9; sfx.flap();
   } else if(state===STATE.OVER && performance.now()-overAt>650){
-    reset(); state=STATE.READY; document.getElementById("soundTestBtn").style.display="block";
+    reset(); state=STATE.READY;
   }
 }
 canvas.addEventListener("pointerdown", e=>{ e.preventDefault(); flap(); });
