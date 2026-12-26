@@ -139,13 +139,23 @@ function playStartSound(){
     // NO pause()/seek before play(): on Android Chrome seeking a data-URI
     // that is not fully buffered aborts play() (AbortError), and any retry
     // in .catch() runs outside the tap gesture so Chrome blocks it too.
-    if(reelAudio.paused && reelAudio.readyState>=3){ try{ reelAudio.currentTime=0; }catch(e){} }
+    // Restart-from-beginning is handled at game-over time instead: the reel
+    // is paused and rewound to 0 while paused, long before this play().
     const p = reelAudio.play();   // synchronous, directly inside the tap handler
     if(p && p.catch) p.catch(()=>{}); // next flap tap retries (see flap())
   }catch(e){}
 }
 function stopStartSound(){ // mute: pause in place so unmute resumes where it left off
   if(reelAudio){ try{ reelAudio.pause(); }catch(e){} }
+}
+function pauseReelForGameOver(){ // Ayuu ji: Game Over par reel band, start par phir chalega
+  reelWanted=false; // unmute on the game-over screen must not restart the loop
+  if(reelAudio){
+    try{ reelAudio.pause(); }catch(e){}
+    // Rewind NOW, while paused at game-over time -- never seek right before
+    // play() in the start-tap handler (that aborts play on Android Chrome).
+    try{ reelAudio.currentTime=0; }catch(e){}
+  }
 }
 function resumeStartSound(){ // unmute: continue the loop if a game was started
   if(muted || !reelWanted) return;
@@ -361,6 +371,7 @@ function panel(w,h){
 function gameOver(){
   if(state!==STATE.PLAYING) return;
   state=STATE.OVER; overAt=performance.now(); shake=14; flash=0.55;
+  pauseReelForGameOver(); // reel loop stops; hit/die effects still play
   sfx.hit(); setTimeout(()=>sfx.die(),140);
   if(score>best){ best=score; newBest=true; localStorage.setItem("flappyBest",best); }
 }
