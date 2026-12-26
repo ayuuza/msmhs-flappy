@@ -126,16 +126,17 @@ const START_SOUND_URI = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2
 // SIMPLEST robust path for Android Chrome: a plain Audio element created
 // and played DIRECTLY inside the tap handler. No WebAudio decode.
 let reelAudio=null;
+// Preload/decode at page load so the START tap can play instantly.
+try{ reelAudio=new Audio(START_SOUND_URI); reelAudio.preload="auto"; reelAudio.playsInline=true; reelAudio.load(); }catch(e){}
 function playStartSound(){
   if(muted) return;
   try{
-    if(reelAudio){ try{ reelAudio.pause(); }catch(e){} }
-    reelAudio = new Audio(START_SOUND_URI);   // fresh element, inside the tap
+    if(!reelAudio){ reelAudio=new Audio(START_SOUND_URI); reelAudio.playsInline=true; }
+    try{ reelAudio.pause(); reelAudio.currentTime=0; }catch(e){}
     reelAudio.volume = 1;
     reelAudio.muted = false;
-    reelAudio.playsInline = true;
-    const p = reelAudio.play();
-    if(p && p.catch) p.catch(()=>{});
+    const p = reelAudio.play();   // synchronous, directly inside the tap handler
+    if(p && p.catch) p.catch(()=>{ try{ const q=new Audio(START_SOUND_URI); q.volume=1; q.play(); reelAudio=q; }catch(e2){} });
   }catch(e){}
 }
 function stopStartSound(){
@@ -175,7 +176,8 @@ function spawnPipe(x){
 
 function flap(){
   if(state===STATE.READY){
-    state=STATE.PLAYING; playStartSound();
+    playStartSound();   // FIRST thing on the start tap: direct sound, no extra button
+    state=STATE.PLAYING;
     spawnPipe(W+240);
     bird.vy=-6.9; sfx.flap();
   } else if(state===STATE.PLAYING){
@@ -184,7 +186,10 @@ function flap(){
     reset(); state=STATE.READY;
   }
 }
-canvas.addEventListener("pointerdown", e=>{ e.preventDefault(); flap(); });
+let lastTapAt=0;
+function tapStart(e){ const now=performance.now(); if(now-lastTapAt<250) return; lastTapAt=now; e.preventDefault(); flap(); }
+canvas.addEventListener("pointerdown", tapStart);
+canvas.addEventListener("touchstart", tapStart, {passive:false});
 window.addEventListener("keydown", e=>{
   if(e.code==="Space"||e.code==="ArrowUp"||e.code==="KeyW"){ e.preventDefault(); if(!e.repeat) flap(); }
   if(e.code==="KeyM"){ muted=!muted; paintMute(); if(!muted){ ensureAudio(); sfx.score(); } }
